@@ -611,7 +611,7 @@ const BroadcastService = (() => {
 
         const recipients = getRecipientsFromSheet();
         const selected = recipients.filter(r => r.send);
-        const target = selected.length > 0 ? selected[0] : (recipients.length > 0 ? recipients[0] : { id: 'TEST-001', name: 'Masum', designation: 'Test Recipient', phone: '01915966721' });
+        const target = selected.length > 0 ? selected[0] : (recipients.length > 0 ? recipients[0] : { id: 'TEST-001', name: 'Masum', designation: 'Test Recipient', phone: '01999999999' });
 
         const personalized = formatMessageForRecipient(draft || '', target);
         const targetPhone = standardizePhone(target.phone);

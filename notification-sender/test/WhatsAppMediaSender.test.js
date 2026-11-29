@@ -26,15 +26,15 @@ test('WhatsAppWebProvider.isExpectedOutgoingMessage matches media and text capti
     const provider = new WhatsAppWebProvider();
     const mockMessage = {
         fromMe: true,
-        to: '8801915966721@c.us',
-        id: { _serialized: 'true_8801915966721@c.us_3EB0123456789' },
+        to: '8801999999999@c.us',
+        id: { _serialized: 'true_8801999999999@c.us_3EB0123456789' },
         hasMedia: true,
         body: 'Sales Report attached'
     };
 
     const isMatch = provider.isExpectedOutgoingMessage(
         mockMessage,
-        ['8801915966721@c.us'],
+        ['8801999999999@c.us'],
         'Sales Report attached',
         true
     );
