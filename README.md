@@ -79,7 +79,6 @@ npm start
 src/                     Apps Script configuration, services, and triggers
 notification-sender/     Decoupled queue consumer and notification providers
 Code.js                  Bound-script compatibility entry point
-response.html            Apps Script web response surface
 CONFIG.md                Runtime and spreadsheet configuration
 PROJECT.md               Architecture and coding conventions
 ROADMAP.md                Verified delivery status and next priorities
