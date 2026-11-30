@@ -15,7 +15,7 @@ Business reporting, attendance, and notification automation built around Google 
 
 ## Overview
 
-Sales Report Reminder reduces manual follow-up across sales reporting and field operations. Apps Script reads governed spreadsheet data, calculates reminder and attendance states, writes an auditable message queue, and exposes operational controls through Google Sheets. A separate Node.js sender consumes queued work and dispatches through enabled notification providers.
+Sales Report Reminder reduces manual follow-up across sales reporting and field operations. Apps Script reads governed spreadsheet data, calculates reminder and attendance states, writes an auditable message queue, and exposes operational controls through Google Sheets.
 
 ## Implemented Capabilities
 
@@ -24,8 +24,6 @@ Sales Report Reminder reduces manual follow-up across sales reporting and field 
 - Attendance synchronization and summary generation
 - Append-oriented queue logging, retries, and completed-message cleanup
 - Runtime configuration managed in Dashboard columns C:E
-- Decoupled notification sender with WhatsApp Web support
-- Provider boundaries for Meta, Telegram, email, and SMS; these remain placeholders until configured and verified
 
 ## Architecture
 
@@ -34,9 +32,6 @@ flowchart LR
     A[Sales and attendance sheets] --> B[Apps Script services]
     B --> C[Reminder and attendance rules]
     C --> D[(Message queue sheet)]
-    D --> E[Node.js notification sender]
-    E --> F[WhatsApp Web]
-    E -. provider pending .-> G[Meta / Email / SMS / Telegram]
     B --> H[Operational dashboard]
 ```
 
@@ -46,8 +41,6 @@ flowchart LR
 | --- | --- |
 | Workflow runtime | Google Apps Script V8 |
 | Operational data | Google Sheets |
-| Sender service | Node.js, Google APIs |
-| Verified delivery path | WhatsApp Web |
 | Deployment tooling | clasp |
 
 ## Setup
@@ -60,24 +53,10 @@ flowchart LR
 4. Store provider credentials in Script Properties or the protected settings source; never place them in code.
 5. Run `runEnvironmentSetup` and verify behavior with synthetic data and test mode enabled.
 
-### Notification sender
-
-```bash
-cd notification-sender
-npm install
-```
-
-Copy `.env.example` to `.env`, provide a development sheet ID and service-account credential through the deployment environment, then run:
-
-```bash
-npm start
-```
-
 ## Repository Structure
 
 ```text
 src/                     Apps Script configuration, services, and triggers
-notification-sender/     Decoupled queue consumer and notification providers
 Code.js                  Bound-script compatibility entry point
 CONFIG.md                Runtime and spreadsheet configuration
 PROJECT.md               Architecture and coding conventions
@@ -98,7 +77,7 @@ Read [SECURITY.md](SECURITY.md) before deployment. The Apps Script manifest curr
 
 ## Contributing and License
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). No repository-wide open-source license has been selected; the nested notification-sender package currently declares ISC metadata.
+See [CONTRIBUTING.md](CONTRIBUTING.md). No repository-wide open-source license has been selected.
 
 ---
 

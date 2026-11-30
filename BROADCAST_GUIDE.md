@@ -54,4 +54,4 @@ You can include placeholders in your message draft (`H2:P17`) that are evaluated
 2. Draft your message in `H2:P17`.
 3. (Optional) Paste an attachment file path or URL into **`H19:P19`**.
 4. Click **Sales Reminders** -> **Broadcast** -> **Queue Selected Broadcast Messages** from the spreadsheet menu.
-5. The background `notification-sender` daemon will automatically detect the queued items and dispatch them sequentially.
+5. Queued broadcast messages are stored in `Message_Queue` for dispatch.

@@ -4,9 +4,8 @@
 
 ## 1. High-Level Architecture Overview
 
-The system operates as a hybrid cloud-and-edge platform:
+The system operates as a cloud platform:
 - **Cloud Layer:** Google Apps Script manages spreadsheet business logic, employee schedules, reminder drafting, attendance calculation, and idempotent queue insertion.
-- **Edge Layer:** A decoupled Node.js continuous background worker running under PM2 on a local PC/server polls `Message_Queue`, connects to an authenticated WhatsApp Web session via Puppeteer, and dispatches messages with delivery ACK confirmations.
 
 ```mermaid
 flowchart TD
@@ -18,16 +17,6 @@ flowchart TD
         F[Broadcast_Dashboard] -->|Queue Announcements & Files| E
         G[Dashboard C:E Config] -->|Controls Engine & Polling| E
     end
-
-    subgraph Node.js Worker (PM2 Daemon)
-        H[GoogleSheetService] -->|Atomic Claim: PENDING -> PROCESSING| E
-        H --> I[NotificationDispatcher]
-        I --> J[WhatsAppWebProvider]
-        J -->|Puppeteer Headless| K[WhatsApp Web API]
-        K -->|ACK >= 1 Confirmation| J
-        J -->|Update Status: SENT / FAILED| H
-        H -->|Queue Empty & Timer Reached| L[Auto-Shutdown Countdown: 12 min]
-    end
 ```
 
 ---
@@ -38,11 +27,13 @@ Every message in `Message_Queue` progresses through an auditable, atomic state l
 
 | Status | Description | Actionable By |
 |---|---|---|
-| **`PENDING`** | Message inserted by Reminder or Broadcast service, awaiting dispatch. | Node Worker |
-| **`PROCESSING`** | Atomically claimed with unique worker lock (`Worker_ID` + timestamp). | Node Worker |
-| **`SENT`** | WhatsApp server ACK >= 1 confirmed (`Message_ID` & timestamp recorded). | Terminal State |
-| **`RETRY`** | Failed once; scheduled for automatic single retry. | Node Worker |
+| **`PENDING`** | Message inserted by Reminder or Broadcast service, awaiting dispatch. | Sender |
+| **`PROCESSING`** | Atomically claimed with unique worker lock (`Worker_ID` + timestamp). | Sender |
+| **`SENT`** | Dispatch confirmed (`Message_ID` & timestamp recorded). | Terminal State |
+| **`RETRY`** | Failed once; scheduled for automatic single retry. | Sender |
 | **`FAILED`** | Exceeded maximum retry attempts or invalid recipient phone. | Terminal State |
+
+> Note: the Node.js sender was removed in v2.3, so queued messages are recorded but not dispatched until a sender is connected.
 
 ---
 
