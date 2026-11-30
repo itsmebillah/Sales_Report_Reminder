@@ -79,9 +79,7 @@ const DashboardService = (() => {
             const tz = config['Timezone'] || 'Asia/Dhaka';
             const nowStr = Utilities.formatDate(new Date(), tz, "dd-MMM-yyyy HH:mm:ss");
 
-            const isWhatsappEnabled = String(
-                config['WHATSAPP_ENABLED'] !== undefined ? config['WHATSAPP_ENABLED'] : config['WhatsApp_Enabled']
-            ).toUpperCase() === 'TRUE';
+            const isWhatsappEnabled = String(config['WhatsApp_Enabled']).toUpperCase() === 'TRUE';
             const isTestMode = String(config['TEST_MODE']).toUpperCase() === 'TRUE' || String(config['SENDER_MODE']).toUpperCase() === 'TEST';
             const overridePhone = String(config['TEST_RECIPIENT_PHONE'] || config['OVERRIDE_PHONE'] || '').trim();
 
