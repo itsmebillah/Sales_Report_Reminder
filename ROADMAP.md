@@ -35,6 +35,5 @@
 
 ## 🔮 Future Enhancements
 
-- [ ] Complete live Meta WhatsApp Cloud API provider integration for message dispatch.
 - [ ] Add real-time WebSocket dashboard for live queue monitoring on mobile devices.
 - [ ] Implement AI-assisted sales trend insights in daily RSM reminder summaries.

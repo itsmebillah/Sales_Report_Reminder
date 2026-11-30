@@ -2,7 +2,7 @@
 
 ⚡ **Architect:** Md. Masum Billah • [Website](https://itsmebillah.github.io/)
 
-The **Broadcast Module** enables sending personalized announcements, operational updates, and file attachments to field personnel (TSOs, RSMs, Custom Contacts) via WhatsApp.
+The **Broadcast Module** lets you compose personalized announcements, operational updates, and file attachments for field personnel (TSOs, RSMs, Custom Contacts) and queue them in the Message_Queue. Messages stay queued — there is no automatic WhatsApp dispatch in v2.3.
 
 ---
 
