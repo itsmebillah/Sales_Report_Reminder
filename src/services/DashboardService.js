@@ -79,13 +79,12 @@ const DashboardService = (() => {
             const tz = config['Timezone'] || 'Asia/Dhaka';
             const nowStr = Utilities.formatDate(new Date(), tz, "dd-MMM-yyyy HH:mm:ss");
 
-            const isWhatsappEnabled = String(
-                config['WHATSAPP_ENABLED'] !== undefined ? config['WHATSAPP_ENABLED'] : config['WhatsApp_Enabled']
-            ).toUpperCase() === 'TRUE';
+            const isWhatsappEnabled = String(config['WhatsApp_Enabled']).toUpperCase() === 'TRUE';
             const isTestMode = String(config['TEST_MODE']).toUpperCase() === 'TRUE' || String(config['SENDER_MODE']).toUpperCase() === 'TEST';
+            const isDryRun = String(config['Dry_Run']).toUpperCase() === 'TRUE';
             const overridePhone = String(config['TEST_RECIPIENT_PHONE'] || config['OVERRIDE_PHONE'] || '').trim();
 
-            let execMode = "PRODUCTION (Live WhatsApp API)";
+            let execMode = "PRODUCTION (Queue generation only)";
             if (isTestMode && overridePhone !== '') {
                 execMode = `TEST MODE (Redirected to: ${overridePhone})`;
             } else if (isTestMode) {
@@ -205,10 +204,10 @@ const DashboardService = (() => {
                 ["Total Present SR", getNum("Total Present SR", summary.totalPresent, 0)],
                 ["Total Pending SR", getNum("Total Pending SR", summary.totalPending, 0)],
                 ["Total Sales KPI", getNum("Total Sales KPI", procTotalCells, 0)],
-                ["Total TSO Messages", getNum("Total TSO Messages", summary.totalTSOMessages, 0)],
-                ["WhatsApp Messages Sent", getNum("WhatsApp Messages Sent", summary.sentCount, 0)],
-                ["WhatsApp Messages Failed", getNum("WhatsApp Messages Failed", summary.failedCount, 0)],
-                ["WhatsApp Messages Skipped", getNum("WhatsApp Messages Skipped", summary.skippedCount, 0)],
+                ["Total TSO Reminders", getNum("Total TSO Reminders", summary.totalTSOMessages, 0)],
+                ["Reminders Queued", getNum("Reminders Queued", summary.sentCount, 0)],
+                ["Reminders Failed", getNum("Reminders Failed", summary.failedCount, 0)],
+                ["Reminders Skipped (Dry Run)", getNum("Reminders Skipped (Dry Run)", summary.skippedCount, 0)],
                 ["STAGE-WISE VALIDATION SUMMARY", ""],
                 ["Stage 1: Hierarchy Missing (HIERARCHY_NOT_FOUND)", getNum("Stage 1: Hierarchy Missing (HIERARCHY_NOT_FOUND)", summary.hierarchyMissingCount, 0)],
                 ["Stage 2: Contact List Missing (CONTACT_NOT_FOUND)", getNum("Stage 2: Contact List Missing (CONTACT_NOT_FOUND)", summary.contactMissingCount, 0)],

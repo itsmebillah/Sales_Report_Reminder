@@ -230,8 +230,8 @@ function runSettingsMigration() {
 
 /**
  * Copies every legacy Settings key/value into Dashboard C:E and verifies it.
- * The legacy tab intentionally remains until the Dashboard-backed Node worker
- * and Apps Script readers/writers have been verified in production.
+ * The legacy tab intentionally remains until the Dashboard-backed Apps Script
+ * readers/writers have been verified in production.
  */
 function migrateSettingsToDashboard() {
     return ConfigurationService.migrateFromLegacySettings(false);
@@ -240,7 +240,7 @@ function migrateSettingsToDashboard() {
 /**
  * Final cutover step. Verifies legacy keys exist in the authoritative Dashboard,
  * then removes only the old tab without copying legacy values back.
- * Run only after the Dashboard-backed Apps Script and Node worker are live.
+ * Run only after the Dashboard-backed Apps Script readers/writers are live.
  */
 function removeLegacySettingsAfterMigration() {
     return ConfigurationService.removeLegacySettingsAfterMigration();

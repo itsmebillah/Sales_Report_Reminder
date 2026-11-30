@@ -356,7 +356,7 @@ const BroadcastService = (() => {
              .setFontWeight('bold')
              .setVerticalAlignment('middle');
 
-        const defaultDraft = preservedDraft || `Hello {{name}},\n\nThis is a controlled TEST message from the new WhatsApp Broadcast System.\n\nIf you receive this message, the Sheet → Queue → Worker → WhatsApp pipeline is working correctly.\n\nRegards,\nMIS Team`;
+        const defaultDraft = preservedDraft || `Hello {{name}},\n\nThis is a controlled TEST message from the new WhatsApp Broadcast System.\n\nIf you receive this message, the Sheet → Queue → WhatsApp pipeline is working correctly.\n\nRegards,\nMIS Team`;
 
         safeMerge(sheet, 'H2:P17')
              .setValue(defaultDraft)
@@ -679,7 +679,7 @@ const BroadcastService = (() => {
 
         const ui = SpreadsheetApp.getUi();
         const mediaNote = mediaUrl ? `\nAttachment: Yes (${mediaType})\nFile: ${mediaUrl}` : '\nAttachment: None (Text only)';
-        const promptText = `Are you sure you want to send this broadcast message to ${targets.length} recipient(s)?${mediaNote}\n\nProvider: WhatsApp\nWorker will automatically dispatch queued messages.`;
+        const promptText = `Are you sure you want to send this broadcast message to ${targets.length} recipient(s)?${mediaNote}\n\nProvider: WhatsApp\nMessages will be queued in Message_Queue (no automatic dispatch until a sender is connected).`;
         const response = ui.alert('Confirm Broadcast Send', promptText, ui.ButtonSet.YES_NO);
         if (response !== ui.Button.YES) {
             return;
@@ -741,15 +741,6 @@ const BroadcastService = (() => {
         // Write to Message_Queue
         SheetService.writeMessageQueue(queueRows);
 
-        // Start / Wake Notification Sender
-        try {
-            if (typeof NotificationControlService !== 'undefined' && NotificationControlService.startSender) {
-                NotificationControlService.startSender();
-            }
-        } catch (e) {
-            console.log('Error starting sender: ' + e);
-        }
-
         // Update Recent Activity on Broadcast_Dashboard
         updateRecentActivity(activityRows);
 
@@ -761,7 +752,7 @@ const BroadcastService = (() => {
         // Refresh stats
         refreshDashboard();
 
-        ui.alert('Broadcast Sent', `Successfully enqueued ${targets.length} broadcast message(s) to Message_Queue.\nNotification Sender has been activated.`, ui.ButtonSet.OK);
+        ui.alert('Broadcast Sent', `Successfully enqueued ${targets.length} broadcast message(s) to Message_Queue.\nMessages stay queued until a sender dispatches them.`, ui.ButtonSet.OK);
     };
 
     /**

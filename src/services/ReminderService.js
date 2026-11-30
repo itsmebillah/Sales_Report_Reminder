@@ -105,7 +105,6 @@ const ReminderService = (() => {
 
         const config = ConfigLoader.load();
         const dryRun = String(config['Dry_Run']).toUpperCase() === 'TRUE';
-        const whatsappEnabled = String(config['WhatsApp_Enabled']).toUpperCase() === 'TRUE';
         const rawReportingDays = config['Reporting_Days'];
         const reportingDays = (rawReportingDays !== undefined && rawReportingDays !== '' && !isNaN(parseInt(rawReportingDays, 10)))
             ? parseInt(rawReportingDays, 10)

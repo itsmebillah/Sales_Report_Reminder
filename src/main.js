@@ -8,7 +8,7 @@
 
 /**
  * Executes when the spreadsheet is opened.
- * Builds the full Sales Automation menu with Notification Sender controls.
+ * Builds the Sales Automation menu.
  * @param {Object} e The event object provided by Google Sheets.
  */
 function onOpen(e) {
@@ -18,15 +18,8 @@ function onOpen(e) {
           .addItem('📋  Copy Sales Data', 'copyData')
           .addSeparator()
           .addItem('Run Daily Reminders', 'processDailyReminders')
-          .addItem('⚡ Execute Scheduled Workflow (With Auto Shutdown)', 'runScheduledWorkflowManually')
+          .addItem('⚡ Execute Scheduled Workflow', 'runScheduledWorkflowManually')
           .addSeparator()
-          .addItem('▶  Start Notification Sender', 'startNotificationSender')
-          .addItem('⏹  Stop Notification Sender', 'stopNotificationSender')
-          .addSeparator()
-          .addItem('🔁  Retry Failed Messages', 'retryFailedMessages')
-          .addItem('🗑  Clear Completed Queue', 'clearCompletedQueue')
-          .addSeparator()
-          .addItem('📊  Sender Status', 'showSenderStatus')
           .addItem('📈  System Dashboard', 'openSystemDashboard')
           .addItem('🔄  Refresh Dashboard', 'refreshDashboardNow')
           .addItem('🖨️ Print Pending TSO Report', 'printPendingTsoReport')
@@ -34,7 +27,6 @@ function onOpen(e) {
           .addItem('Sync Attendance Now', 'syncAttendanceNow')
           .addItem('Setup Environment Sheets & Triggers', 'runEnvironmentSetup')
           .addItem('⚙️  Set Scheduler Time', 'openSchedulerTimePicker')
-          .addItem('⚙️ Auto PC Shutdown Settings', 'openAutoShutdownSettings')
           .addSeparator()
           .addItem('📢  Open Broadcast Dashboard', 'openBroadcastDashboard')
           .addItem('📨  Send Broadcast to Selected', 'sendBroadcastToSelected')
@@ -62,11 +54,17 @@ function onOpen(e) {
 }
 
 /**
+ * A clock-trigger event carries a triggerUid; a manual menu run does not.
+ */
+function isScheduledTriggerEvent(e) {
+    return Boolean(e && String(e.triggerUid || '').trim());
+}
+
+/**
  * Time-driven or manual trigger entry point for daily reminders.
  */
 function processDailyReminders(e) {
-    const isScheduled = AutoShutdownRunService.isScheduledTriggerEvent(e);
-    if (isScheduled) {
+    if (isScheduledTriggerEvent(e)) {
         return runScheduledDailyWorkflow(e);
     }
     return executeDailyReminderGeneration(false);
@@ -100,9 +98,6 @@ function onEdit(e) {
         if (label === 'Open Scheduler Time Picker' && action === 'TRUE') {
             e.range.setValue(false);
             openSchedulerTimePicker();
-        } else if (label === 'Open Auto Shutdown Control' && action === 'OPEN CONTROL') {
-            e.range.setValue('READY');
-            openAutoShutdownSettings();
         } else if (label === 'Reminder Message Draft' || label === 'MESSAGE_DRAFT') {
             if (typeof ConfigurationService !== 'undefined' && ConfigurationService.renderDraftPreview) {
                 ConfigurationService.renderDraftPreview(e.range.getSheet());
@@ -114,38 +109,12 @@ function onEdit(e) {
 }
 
 /**
- * Executes the existing reminder service with the requested shutdown tracking
- * context. Scheduled callers reach this only after Sales Data Copy succeeds.
+ * Executes the existing reminder service. Scheduled callers reach this only
+ * after Sales Data Copy succeeds. Generation only builds the reminder queue;
+ * nothing dispatches messages automatically.
  */
 function executeDailyReminderGeneration(isScheduled) {
-    let shutdownRun = { eligible: false, runId: '' };
-    try {
-        shutdownRun = AutoShutdownRunService.begin(isScheduled);
-    } catch (stateErr) {
-        console.log('[AUTO-SHUTDOWN] Run tracking unavailable — shutdown skipped: ' + stateErr.message);
-    }
-
-    let result;
-    try {
-        result = ReminderService.processReminders();
-    } catch (err) {
-        try { AutoShutdownRunService.abort(shutdownRun, err.message); } catch (stateErr) {}
-        throw err;
-    }
-
-    try {
-        AutoShutdownRunService.completeGeneration(shutdownRun);
-    } catch (stateErr) {
-        console.log('[AUTO-SHUTDOWN] Run tracking failed — shutdown skipped: ' + stateErr.message);
-        try { AutoShutdownRunService.abort(shutdownRun, stateErr.message); } catch (abortErr) {}
-    }
-
-    // Manual menu runs keep their historical behavior but are allowed to wake
-    // the already-running sender. They never become shutdown eligible.
-    if (!isScheduled && NotificationControlService.getQueueIds().length > 0) {
-        NotificationControlService.startSender();
-    }
-    return result;
+    return ReminderService.processReminders();
 }
 
 /**
@@ -153,16 +122,12 @@ function executeDailyReminderGeneration(isScheduled) {
  * synchronously, so reminder generation cannot start until copyData returns.
  */
 function runScheduledDailyWorkflow(e) {
-    if (!AutoShutdownRunService.isScheduledTriggerEvent(e)) {
+    if (!isScheduledTriggerEvent(e)) {
         throw new Error('runScheduledDailyWorkflow must be invoked by its clock trigger.');
     }
 
     const workflowId = Utilities.getUuid();
     console.log('[AUTO DAILY WORKFLOW] Scheduled workflow started: ' + workflowId);
-
-    // Prevent a persisted RUNNING flag from processing an old queue while the
-    // new Sales data and queue are being rebuilt.
-    NotificationControlService.stopSender();
 
     try {
         console.log('[SALES DATA SYNC] Copy Sales Data started');
@@ -177,26 +142,15 @@ function runScheduledDailyWorkflow(e) {
         console.log('[DAILY WORKFLOW] Sales data ready — starting Daily Reminders');
         const result = executeDailyReminderGeneration(true);
         console.log('[DAILY WORKFLOW] Daily Reminder generation completed');
-
-        const queueIds = NotificationControlService.getQueueIds();
-        if (queueIds.length === 0) {
-            NotificationControlService.stopSender();
-            console.log('[DAILY WORKFLOW] No reminder messages generated — sender remains idle and Auto Shutdown is skipped');
-            return result;
-        }
-
-        NotificationControlService.startSender();
-        console.log('[DAILY WORKFLOW] Message queue ready — notification sender released');
         return result;
     } catch (err) {
-        NotificationControlService.stopSender();
-        console.log('[DAILY WORKFLOW] Daily Reminder generation FAILED — sender and Auto Shutdown remain stopped: ' + err.message);
+        console.log('[DAILY WORKFLOW] Daily Reminder generation FAILED: ' + err.message);
         throw err;
     }
 }
 
 /**
- * Manual menu trigger for running the exact scheduled workflow with Auto Shutdown enabled.
+ * Manual menu trigger for running the exact scheduled workflow.
  */
 function runScheduledWorkflowManually() {
     const fakeTriggerEvent = { triggerUid: 'manual-clock-trigger-' + Utilities.getUuid() };
@@ -424,48 +378,12 @@ function debugMetaGraphAPI() {
     }
 }
 
-// ============================================================================
-// PHASE 5.2: GOOGLE SHEETS CONTROLLED NOTIFICATION SENDER HANDLERS
-// ============================================================================
-
 /**
  * Rebuilds the message queue from the pending data prepared by the daily workflow.
  */
 function generateMessageQueue() {
     ReminderService.generateMessageQueueFromPending();
     SpreadsheetApp.getActiveSpreadsheet().toast('Message queue generated successfully!', 'Sales Automation', 5);
-}
-
-/**
- * Starts the Notification Sender continuous worker (sets SYSTEM_STATUS = RUNNING).
- */
-function startNotificationSender() {
-    NotificationControlService.startSender();
-    SpreadsheetApp.getActiveSpreadsheet().toast('Notification Sender Started (SYSTEM_STATUS = RUNNING)', 'Sales Automation', 5);
-}
-
-/**
- * Stops the Notification Sender continuous worker (sets SYSTEM_STATUS = STOP).
- */
-function stopNotificationSender() {
-    NotificationControlService.stopSender();
-    SpreadsheetApp.getActiveSpreadsheet().toast('Notification Sender Stopped (SYSTEM_STATUS = STOP)', 'Sales Automation', 5);
-}
-
-/**
- * Resets all FAILED queue records back to RETRY.
- */
-function retryFailedMessages() {
-    const count = NotificationControlService.retryFailed();
-    SpreadsheetApp.getUi().alert('Retry Failed Messages', `Reset ${count} FAILED queue message(s) to RETRY status.`, SpreadsheetApp.getUi().ButtonSet.OK);
-}
-
-/**
- * Clears all SENT rows from Message_Queue.
- */
-function clearCompletedQueue() {
-    const count = NotificationControlService.clearSent();
-    SpreadsheetApp.getUi().alert('Clear Completed Queue', `Deleted ${count} SENT queue message(s) from Message_Queue.`, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 /**
@@ -500,76 +418,8 @@ function refreshDashboardNow() {
  * Ensures required environment sheets and default settings exist.
  */
 function runEnvironmentSetup() {
-    const added = NotificationControlService.ensureDefaultSettings();
+    const added = ConfigurationService.ensureDefaults();
     SpreadsheetApp.getUi().alert('Environment Setup', `Environment setup complete. Added ${added} missing default setting(s).`, SpreadsheetApp.getUi().ButtonSet.OK);
-}
-
-/**
- * Displays live Notification Sender status dialog.
- */
-function showSenderStatus() {
-    const s = NotificationControlService.getStatusSummary();
-    const isRunning = s.systemStatus === 'RUNNING';
-    const statusIcon = isRunning ? '🟢' : '🔴';
-
-    const htmlOutput = HtmlService.createHtmlOutput(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <base target="_top">
-            <style>
-                body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 20px; background-color: #f8f9fa; color: #212529; }
-                .card { background: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 18px; margin-bottom: 15px; border-left: 4px solid ${isRunning ? '#28a745' : '#dc3545'}; }
-                .title { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-                .status-badge { font-size: 12px; padding: 4px 10px; border-radius: 12px; background: ${isRunning ? '#e6f4ea' : '#fce8e6'}; color: ${isRunning ? '#137333' : '#c5221f'}; font-weight: 600; }
-                .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
-                .stat-box { background: #f1f3f4; padding: 10px; border-radius: 6px; text-align: center; }
-                .stat-val { font-size: 20px; font-weight: 700; color: #1a73e8; }
-                .stat-label { font-size: 11px; color: #5f6368; margin-top: 2px; }
-                .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f3f4; font-size: 13px; }
-                .label { color: #5f6368; font-weight: 500; }
-                .val { font-weight: 600; color: #202124; }
-                .footer { text-align: right; margin-top: 15px; }
-                button { background-color: #1a73e8; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: 500; cursor: pointer; }
-                button:hover { background-color: #1557b0; }
-            </style>
-        </head>
-        <body>
-            <div class="card">
-                <div class="title">
-                    <span>${statusIcon} Notification Sender</span>
-                    <span class="status-badge">${s.systemStatus}</span>
-                </div>
-                <div class="row"><span class="label">Worker State:</span><span class="val">${s.senderStatus}</span></div>
-                <div class="row"><span class="label">Sender Mode:</span><span class="val">${s.senderMode}</span></div>
-                <div class="row"><span class="label">Poll Interval:</span><span class="val">${s.pollInterval}s</span></div>
-                <div class="row"><span class="label">Last Heartbeat:</span><span class="val">${s.lastRunTime}</span></div>
-                <div class="row"><span class="label">Last Message Sent:</span><span class="val">${s.lastMessageTime}</span></div>
-            </div>
-
-            <div class="grid">
-                <div class="stat-box"><div class="stat-val">${s.sentToday}</div><div class="stat-label">Sent Today</div></div>
-                <div class="stat-box"><div class="stat-val" style="color:${s.failedToday > 0 ? '#d93025' : '#1a73e8'}">${s.failedToday}</div><div class="stat-label">Failed Today</div></div>
-            </div>
-
-            <div class="card" style="border-left-color: #1a73e8;">
-                <div class="title">📋 Message Queue Breakdown</div>
-                <div class="row"><span class="label">Pending:</span><span class="val">${s.queueCounts.pending}</span></div>
-                <div class="row"><span class="label">Processing:</span><span class="val">${s.queueCounts.processing}</span></div>
-                <div class="row"><span class="label">Retry:</span><span class="val">${s.queueCounts.retry}</span></div>
-                <div class="row"><span class="label">Failed:</span><span class="val">${s.queueCounts.failed}</span></div>
-                <div class="row"><span class="label">Completed (Sent):</span><span class="val">${s.queueCounts.sent}</span></div>
-                <div class="row" style="border-bottom:none;"><span class="label">Total Records:</span><span class="val">${s.queueCounts.total}</span></div>
-            </div>
-
-            <div class="footer">
-                <button onclick="google.script.host.close()">Close</button>
-            </div>
-        </body>
-        </html>
-    `).setWidth(420).setHeight(520);
-
-    SpreadsheetApp.getUi().showModalDialog(htmlOutput, 'Sender Status & Dashboard');
 }
 
 /**
@@ -668,7 +518,7 @@ function saveSchedulerTime(newTime) {
         // Replace all reminder-workflow clock triggers, create exactly one,
         // and persist the live post-install counts for external verification.
         const triggerStatus = EnvironmentSetup.installTrigger();
-        NotificationControlService.updateSettings({
+        ConfigurationService.updateSettings({
             SCHEDULER_TRIGGER_LAST_VERIFIED_AT: new Date().toISOString(),
             SCHEDULER_TRIGGER_CONFIGURED_TIME: triggerStatus.configuredSchedulerTime,
             SCHEDULER_TRIGGER_TIMEZONE: triggerStatus.timezone,
@@ -685,47 +535,6 @@ function saveSchedulerTime(newTime) {
         SpreadsheetApp.getUi().alert("Failed to save scheduler time: " + err.message);
         throw err;
     }
-}
-
-/** Opens the Auto PC Shutdown Settings dialog. */
-function openAutoShutdownSettings() {
-    const html = HtmlService.createHtmlOutputFromFile('AutoShutdownSettings')
-        .setWidth(340)
-        .setHeight(250);
-    SpreadsheetApp.getUi().showModalDialog(html, 'Auto PC Shutdown Settings');
-}
-
-/** Returns whether automatic PC shutdown is enabled. */
-function getAutoShutdownEnabled() {
-    const value = NotificationControlService.getSetting('AUTO_SHUTDOWN_ENABLED');
-    return String(value).toUpperCase() === 'TRUE';
-}
-
-/** Saves whether automatic PC shutdown is enabled. */
-function saveAutoShutdownEnabled(enabled) {
-    const value = enabled ? 'TRUE' : 'FALSE';
-    NotificationControlService.updateSetting(
-        'AUTO_SHUTDOWN_ENABLED',
-        value,
-        'Enable/disable auto PC shutdown after reminders'
-    );
-    DashboardService.refreshDashboard();
-}
-
-/** Returns the configured shutdown delay in minutes. */
-function getAutoShutdownDelay() {
-    const value = NotificationControlService.getSetting('AUTO_SHUTDOWN_DELAY_MINUTES');
-    return Number(value) || 12;
-}
-
-/** Saves the Auto Shutdown delay without changing shutdown safety logic. */
-function saveAutoShutdownDelay(minutes) {
-    const delay = Number(minutes);
-    if (!Number.isFinite(delay) || delay < 1 || delay > 120 || Math.floor(delay) !== delay) {
-        throw new Error('Shutdown delay must be a whole number from 1 to 120 minutes.');
-    }
-    NotificationControlService.updateSetting('AUTO_SHUTDOWN_DELAY_MINUTES', String(delay));
-    DashboardService.refreshDashboard();
 }
 
 // ============================================================================

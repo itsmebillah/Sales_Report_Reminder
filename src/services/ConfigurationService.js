@@ -2,8 +2,8 @@
  * @fileoverview Dashboard-backed configuration repository.
  *
  * Dashboard columns C:H are the single persistent configuration surface:
- *   C:E = essential Scheduler/Sender controls.
- *   F:H = Auto Shutdown and System/Runtime controls.
+ *   C:E = essential Scheduler controls.
+ *   F:H = System/Runtime controls.
  * Runtime code must use this service instead of addressing a sheet/range directly.
  */
 const ConfigurationService = (() => {
@@ -30,36 +30,15 @@ const ConfigurationService = (() => {
         'SCHEDULER_TRIGGER_WORKFLOW_COUNT',
         'SCHEDULER_TRIGGER_LEGACY_COUNT',
         'SCHEDULER_TRIGGER_LAST_VERIFIED_AT',
-        'WHATSAPP_ENABLED',
         'SENDER_MODE',
         'MESSAGE_DRAFT',
-        'Dry_Run',
         'TEST_MODE',
         'TEST_RECIPIENT_PHONE',
-        'OVERRIDE_PHONE',
-        'POLL_INTERVAL',
-        'QUEUE_BATCH_SIZE',
-        'MAX_RETRY'
-    ]);
-
-    const NODE_WRITABLE_KEYS = new Set([
-        'SYSTEM_STATUS',
-        'Sender_Status',
-        'Last_Run_Time',
-        'Last_Message_Time',
-        'Messages_Sent_Today',
-        'Messages_Failed_Today',
-        'REMINDER_SENDER_DRAINED_AT',
-        'AUTO_SHUTDOWN_RUN_ACTIVE',
-        'AUTO_SHUTDOWN_RUN_PHASE',
-        'AUTO_SHUTDOWN_FINAL_CHECK_AT',
-        'AUTO_SHUTDOWN_PENDING_UNTIL',
-        'AUTO_SHUTDOWN_RETRY_USED',
-        'AUTO_SHUTDOWN_CANCEL_REASON'
+        'OVERRIDE_PHONE'
     ]);
 
     // Presentation priority only. This never changes where a key is stored or
-    // how Apps Script/Node reads and writes its value.
+    // how Apps Script reads and writes its value.
     const PRIMARY_OPERATOR_KEYS = new Set([
         'Scheduler_Time',
         'SCHEDULER_TRIGGER_CONFIGURED_TIME',
@@ -69,23 +48,8 @@ const ConfigurationService = (() => {
         'Reporting_Days',
         'CUSTOM_SALES_DATE',
         'POSTING_DEADLINE_TEXT',
-        'WHATSAPP_ENABLED',
         'SENDER_MODE',
-        'MESSAGE_DRAFT',
-        'Dry_Run',
-        'AUTO_SHUTDOWN_ENABLED',
-        'AUTO_SHUTDOWN_DELAY_MINUTES',
-        'AUTO_SHUTDOWN_RUN_PHASE',
-        'AUTO_SHUTDOWN_RUN_ACTIVE',
-        'AUTO_SHUTDOWN_PENDING_UNTIL',
-        'AUTO_SHUTDOWN_RETRY_USED',
-        'AUTO_SHUTDOWN_CANCEL_REASON',
-        'SYSTEM_STATUS',
-        'Sender_Status',
-        'Last_Run_Time',
-        'Last_Message_Time',
-        'Messages_Sent_Today',
-        'Messages_Failed_Today'
+        'MESSAGE_DRAFT'
     ]);
 
     const SECTIONS = [
@@ -110,64 +74,29 @@ const ConfigurationService = (() => {
             ]
         },
         {
-            title: '2. WHATSAPP / SENDER', color: '#1f7a5a', settings: [
-                ['WHATSAPP_ENABLED', 'WhatsApp Sender Enabled', true, 'Enable WhatsApp Web queue sending.', 'toggle'],
+            title: '2. WHATSAPP', color: '#1f7a5a', settings: [
                 ['WhatsApp_Enabled', 'WhatsApp API Enabled', true, 'Enable legacy Meta WhatsApp API sending.', 'toggle'],
                 ['SENDER_MODE', 'Sender Mode', 'PRODUCTION', 'TEST or PRODUCTION.', 'list', ['PRODUCTION', 'TEST']],
                 ['MESSAGE_DRAFT', 'Reminder Message Draft', 'WITH_DEADLINE', 'Choose reminder message draft format: WITH_DEADLINE or STANDARD.', 'list', ['WITH_DEADLINE', 'STANDARD']],
-                ['Dry_Run', 'Dry Run', true, 'Simulate legacy API transmission without sending.', 'toggle'],
                 ['TEST_MODE', 'Test Mode', false, 'Redirect supported sends to the test recipient.', 'toggle'],
                 ['TEST_RECIPIENT_PHONE', 'Test Recipient Phone', '', 'Recipient used by isolated/test sends.', 'text'],
                 ['OVERRIDE_PHONE', 'Override Phone', '', 'Legacy API override recipient.', 'text'],
                 ['TEST_MESSAGE', 'Test Message', '', 'Message used by isolated WhatsApp testing.', 'text'],
-                ['POLL_INTERVAL', 'Poll Interval (seconds)', 10, 'Seconds between worker polling cycles.', 'number'],
-                ['QUEUE_BATCH_SIZE', 'Queue Batch Size', 1, 'Queue records processed per cycle.', 'number'],
-                ['MAX_RETRY', 'Maximum Retry Attempts', 3, 'Normal attempts before a message becomes FAILED.', 'number'],
-                ['QUEUE_ENABLED', 'Message Queue Enabled', true, 'Enable queue processing.', 'toggle'],
-                ['AUTO_RETRY', 'Automatic Retry', true, 'Enable normal queue retry behavior.', 'toggle'],
-                ['AUTO_CLEAR_SENT', 'Auto-clear Sent Rows', false, 'Enable retention cleanup for SENT rows.', 'toggle'],
-                ['CLEAR_AFTER_DAYS', 'Clear Sent After Days', 10, 'Age threshold for automatic SENT cleanup.', 'number'],
-                ['DEFAULT_PROVIDER', 'Default Provider', 'WHATSAPP_WEB', 'Default notification provider.', 'text'],
-                ['WHATSAPP_SESSION_NAME', 'WhatsApp Session Name', 'production', 'Persistent WhatsApp Web session name.', 'text'],
                 ['WHATSAPP_BUSINESS_ACCOUNT_ID', 'WhatsApp Business Account ID', '', 'Meta WhatsApp business account identifier.', 'technical'],
                 ['PHONE_NUMBER_ID', 'Meta Phone Number ID', '', 'Meta WhatsApp phone number identifier.', 'technical'],
                 ['ACCESS_TOKEN', 'Meta Access Token', '', 'Meta API access token. Keep spreadsheet access restricted.', 'technical'],
                 ['META_API_VERSION', 'Meta API Version', 'v25.0', 'Meta Graph API version.', 'technical'],
                 ['TEMPLATE_NAME', 'Template Name', '', 'Meta template name.', 'technical'],
-                ['TEMPLATE_LANGUAGE', 'Template Language', 'en_US', 'Meta template language.', 'technical'],
-                ['BROWSER_PATH', 'Browser Executable Path', '', 'Optional WhatsApp Web browser executable.', 'technical']
+                ['TEMPLATE_LANGUAGE', 'Template Language', 'en_US', 'Meta template language.', 'technical']
             ]
         },
         {
-            title: '3. AUTO SHUTDOWN', color: '#8a5a2b', settings: [
-                ['AUTO_SHUTDOWN_ENABLED', 'Auto PC Shutdown', false, 'Enable safe shutdown after an eligible scheduled run.', 'toggle'],
-                ['', 'Open Auto Shutdown Control', 'READY', 'Choose OPEN CONTROL to open the existing Auto Shutdown ON/OFF dialog.', 'actionButton', ['READY', 'OPEN CONTROL']],
-                ['AUTO_SHUTDOWN_DELAY_MINUTES', 'Shutdown Delay (minutes)', 12, 'Cancellable delay after the final tracked message.', 'delay'],
-                ['AUTO_SHUTDOWN_RUN_PHASE', 'Current Phase', 'IDLE', 'Persistent shutdown controller phase.', 'status'],
-                ['AUTO_SHUTDOWN_RUN_ACTIVE', 'Scheduled Run Active', false, 'TRUE only while an eligible run is generating/sending.', 'statusToggle'],
-                ['AUTO_SHUTDOWN_PENDING_UNTIL', 'Countdown Target', '', 'Persisted countdown target timestamp.', 'status'],
-                ['AUTO_SHUTDOWN_FINAL_CHECK_AT', 'Final Message Resolved At', '', 'Time the final tracked message resolved.', 'status'],
-                ['AUTO_SHUTDOWN_RETRY_USED', 'Final Retry Used', false, 'Whether the single final-message retry was consumed.', 'statusToggle'],
-                ['AUTO_SHUTDOWN_CANCEL_REASON', 'Last Cancellation Reason', '', 'Most recent safety cancellation reason.', 'status'],
-                ['AUTO_SHUTDOWN_RUN_ID', 'Scheduled Run ID', '', 'Unique shutdown-eligible scheduled run ID.', 'technicalStatus'],
-                ['AUTO_SHUTDOWN_RUN_QUEUE_IDS', 'Tracked Queue IDs', '[]', 'Exact queue IDs belonging to the scheduled run.', 'technicalStatus'],
-                ['AUTO_SHUTDOWN_LAST_QUEUE_ID', 'Final Queue ID', '', 'Final tracked queue ID.', 'technicalStatus']
-            ]
-        },
-        {
-            title: '4. SYSTEM / RUNTIME', color: '#59636e', settings: [
-                ['SYSTEM_STATUS', 'Notification Worker Gate', 'STOP', 'RUNNING or STOP.', 'statusList', ['STOP', 'RUNNING']],
-                ['Sender_Status', 'Sender Runtime Status', '', 'Written by the Node.js worker.', 'status'],
-                ['Last_Run_Time', 'Last Worker Heartbeat', '', 'Written by the Node.js worker.', 'status'],
-                ['Last_Message_Time', 'Last Message Time', '', 'Timestamp of the last sent message.', 'status'],
-                ['Messages_Sent_Today', 'Messages Sent Today', 0, 'Daily worker success counter.', 'countStatus'],
-                ['Messages_Failed_Today', 'Messages Failed Today', 0, 'Daily worker failure counter.', 'countStatus'],
+            title: '3. SYSTEM / RUNTIME', color: '#59636e', settings: [
                 ['REMINDER_RETENTION_DAYS', 'Reminder Retention (days)', 30, 'Retention for Reminder_System records.', 'number'],
                 ['LOG_RETENTION_DAYS', 'Log Retention (days)', 10, 'Retention for eligible log cleanup.', 'number'],
                 ['AUTO_HIDE_SYSTEM_SHEETS', 'Auto-hide System Sheets', true, 'Hide operational sheets from normal navigation.', 'toggle'],
                 ['LAST_ATTENDANCE_SYNC', 'Last Attendance Sync', '', 'Latest successful Attendance synchronization.', 'timestamp'],
-                ['LAST_SALES_STATE', 'Last Sales State Fingerprint', '', 'Internal hash used by Attendance change detection.', 'technicalStatus'],
-                ['REMINDER_SENDER_DRAINED_AT', 'Sender Drained At', '', 'Runtime queue-drain timestamp when available.', 'technicalStatus']
+                ['LAST_SALES_STATE', 'Last Sales State Fingerprint', '', 'Internal hash used by Attendance change detection.', 'technicalStatus']
             ]
         }
     ];
@@ -331,12 +260,10 @@ const ConfigurationService = (() => {
             'IFERROR(TEXT(INDEX($D:$D,MATCH("Scheduler_Time",$E:$E,0)),"hh:mm AM/PM"),' +
             'INDEX($D:$D,MATCH("Scheduler_Time",$E:$E,0)))';
         const queueSummaryFormula =
-            '="Queue: "&IFERROR(INDEX($G:$G,MATCH("Sender_Status",$H:$H,0)),"UNKNOWN")&' +
-            '" | Sent: "&IFERROR(INDEX($G:$G,MATCH("Messages_Sent_Today",$H:$H,0)),0)&' +
-            '" | Failed: "&IFERROR(INDEX($G:$G,MATCH("Messages_Failed_Today",$H:$H,0)),0)';
+            '="Queue: "&IFERROR(COUNTIF(Message_Queue!M:M,"PENDING"),0)&" pending"';
         sheet.getRange(schedulerSummaryRow, START_COLUMN).setValue('Scheduler Status / Configured Run');
         sheet.getRange(schedulerSummaryRow, VALUE_COLUMN).setFormula(schedulerSummaryFormula);
-        sheet.getRange(queueSummaryRow, START_COLUMN).setValue('Queue Status / Today');
+        sheet.getRange(queueSummaryRow, START_COLUMN).setValue('Message Queue (Pending)');
         sheet.getRange(queueSummaryRow, VALUE_COLUMN).setFormula(queueSummaryFormula);
 
         const editableRanges = [];
@@ -395,7 +322,6 @@ const ConfigurationService = (() => {
                 item.type === 'timestamp' || item.type === 'countStatus') {
                 valueCell.setBackground('#f1f3f4').setFontColor('#59636e');
                 statusRows.push({ row: item.row, valueColumn: item.valueColumn, key: item.key });
-                if (NODE_WRITABLE_KEYS.has(item.key)) editableRanges.push(valueCell);
             } else {
                 editableRanges.push(valueCell);
             }
@@ -467,48 +393,6 @@ const ConfigurationService = (() => {
                 SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('ERROR').setBackground('#f4cccc').setFontColor('#990000').setRanges(ranges).build(),
                 SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('BLOCKED').setBackground('#f4cccc').setFontColor('#990000').setRanges(ranges).build(),
                 SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('CHECK REQUIRED').setBackground('#f4cccc').setFontColor('#990000').setRanges(ranges).build()
-            );
-        }
-
-        const failedLocation = keyLocations.Messages_Failed_Today;
-        if (failedLocation) {
-            existingRules.push(
-                SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThan(0)
-                    .setBackground('#f4cccc').setFontColor('#990000').setBold(true)
-                    .setRanges([sheet.getRange(failedLocation.row, failedLocation.valueColumn)]).build(),
-                SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(
-                    '=IFERROR(INDEX($G:$G,MATCH("Messages_Failed_Today",$H:$H,0)),0)>0'
-                ).setBackground('#f4cccc').setFontColor('#990000')
-                    .setRanges([sheet.getRange(queueSummaryRow, START_COLUMN, 1, 3)]).build()
-            );
-        }
-
-        const phaseLocation = keyLocations.AUTO_SHUTDOWN_RUN_PHASE;
-        const activeLocation = keyLocations.AUTO_SHUTDOWN_RUN_ACTIVE;
-        const countdownLocation = keyLocations.AUTO_SHUTDOWN_PENDING_UNTIL;
-        if (phaseLocation && activeLocation && countdownLocation) {
-            const countdownFormula =
-                `=AND(UPPER($G$${phaseLocation.row})="COUNTDOWN",$G$${activeLocation.row}=TRUE,$G$${countdownLocation.row}<>"")`;
-            existingRules.push(
-                SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(countdownFormula)
-                    .setBackground('#f9cb9c').setFontColor('#783f04').setBold(true)
-                    .setRanges([
-                        sheet.getRange(phaseLocation.row, phaseLocation.valueColumn),
-                        sheet.getRange(countdownLocation.row, countdownLocation.valueColumn)
-                    ]).build()
-            );
-        }
-
-        const enabledLocation = keyLocations.AUTO_SHUTDOWN_ENABLED;
-        if (enabledLocation) {
-            const enabledCell = sheet.getRange(enabledLocation.row, enabledLocation.valueColumn);
-            existingRules.push(
-                SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=$G$${enabledLocation.row}=TRUE`)
-                    .setBackground('#d9ead3').setFontColor('#274e13').setBold(true)
-                    .setRanges([enabledCell]).build(),
-                SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=$G$${enabledLocation.row}=FALSE`)
-                    .setBackground('#eef1f4').setFontColor('#59636e')
-                    .setRanges([enabledCell]).build()
             );
         }
 
