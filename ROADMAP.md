@@ -20,8 +20,7 @@
 
 - [x] **Phase 4: Operational Dashboard & UI Modals**
   - Dynamic Dashboard layout with C:E runtime configuration.
-  - Interactive HTML dialogs: `SchedulerTimePicker.html` and `AutoShutdownSettings.html`.
-  - 12-minute post-queue automatic computer shutdown safety timer.
+  - Interactive HTML dialogs: `SchedulerTimePicker.html`.
 
 - [x] **Phase 5: Broadcast Module & Media Attachments**
   - `Broadcast_Dashboard` with recipient filtering and dynamic templating (`{{name}}`, `{{designation}}`, `{{id}}`).
