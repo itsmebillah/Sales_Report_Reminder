@@ -34,6 +34,8 @@ Every message in `Message_Queue` progresses through an auditable, atomic state l
 | **`FAILED`** | Exceeded maximum retry attempts or invalid recipient phone. | Terminal State |
 
 > Note: the Node.js sender was removed in v2.3, so queued messages are recorded but not dispatched until a sender is connected.
+>
+> Dedup: `ReminderService` records each issued reminder in the `Reminder_System` sheet with Status `SENT` once its `Message_Queue` row is stored. `SheetService.readReminderSystemCache` treats `SENT` / `DRY_RUN` / `SKIPPED` as "already reminded for this sales date", so a later run for the same date does not queue (and re-send) the same reminder. `SENT` here means "issued into the queue"; actual WhatsApp delivery is tracked by the sender in the `Message_Queue` Status column.
 
 ---
 

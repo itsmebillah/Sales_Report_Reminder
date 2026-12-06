@@ -248,6 +248,7 @@ const ReminderService = (() => {
         const pendingSrRows = [];
         const pendingTsoRows = [];
         const messageQueueRows = [];
+        const reminderCacheRows = [];
         const timestamp = new Date();
         const customDeadlineText = String(config['POSTING_DEADLINE_TEXT'] || '').trim();
         const messageDraft = String(config['MESSAGE_DRAFT'] || config['REMINDER_MESSAGE_DRAFT'] || 'WITH_DEADLINE').toUpperCase().trim();
@@ -308,10 +309,19 @@ const ReminderService = (() => {
                     group.tsoId, group.tsoName, group.rsmId, group.rsmName, "No Sales Volume", "Pending"
                 ]);
 
-                // Preserve backwards compatibility with existing systems
-                SheetService.writeReminderSystemCache([
-                    "N/A", targetPhone, dryRun ? "DRY_RUN" : "QUEUED",
-                    new Date(), "", formattedSalesDate, "TSO", srItem.SR_ID
+                // Stage the dedup-cache row for this SR. It is written only
+                // after the queue rows below have been stored (see the
+                // writeReminderSystemCacheRows call after writeMessageQueue),
+                // so a failed queue write can never leave SENT rows behind
+                // for reminders that were never queued. Status SENT means the
+                // reminder was issued into Message_Queue for this sales date;
+                // readReminderSystemCache keys on it, so a later run for the
+                // same date will not queue (and re-send) the same reminder.
+                // Actual WhatsApp delivery is tracked separately by the
+                // Message_Queue Status column, owned by the sender.
+                reminderCacheRows.push([
+                    "N/A", targetPhone, dryRun ? "DRY_RUN" : "SENT",
+                    timestamp, "", formattedSalesDate, "TSO", srItem.SR_ID
                 ]);
             }
 
@@ -347,6 +357,13 @@ const ReminderService = (() => {
         SheetService.writePendingSRs(pendingSrRows);
         SheetService.writePendingTSOs(pendingTsoRows);
         SheetService.writeMessageQueue(messageQueueRows);
+
+        // Record the issued reminders in the dedup cache now that their
+        // queue rows are stored. See the note at the reminderCacheRows push
+        // above: SENT here means "issued into Message_Queue", and it is the
+        // status readReminderSystemCache uses to stop the next run for this
+        // sales date from re-queueing (and re-sending) the same reminders.
+        SheetService.writeReminderSystemCacheRows(reminderCacheRows);
 
         // Automatic Data Retention Cleanup
         const cleanupResult = CleanupService.runCleanup();
