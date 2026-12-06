@@ -381,6 +381,13 @@ const SheetService = (() => {
         sheet.getRange(sheet.getLastRow() + 1, 1, normalizedRows.length, queueWidth).setValues(normalizedRows);
     };
 
+    /**
+     * Dedup cache for one sales date: SR_ID -> level ('TSO' / 'RSM').
+     * Only rows whose Status is SENT, DRY_RUN or SKIPPED count as "already
+     * reminded". SENT means the reminder was issued into Message_Queue (the
+     * Apps Script send step); actual WhatsApp delivery is tracked by the
+     * sender in the Message_Queue Status column.
+     */
     const readReminderSystemCache = (targetSalesDate) => {
         const sheet = getSheetSafe('Reminder_System');
         const data = sheet.getDataRange().getValues();
@@ -407,6 +414,18 @@ const SheetService = (() => {
         sheet.appendRow(rowArray);
     };
 
+    /**
+     * Appends several Reminder_System rows in one write. The reminder flow
+     * uses this to record SENT rows only after the matching Message_Queue
+     * rows have been stored, so a failed queue write can never leave SENT
+     * rows behind for reminders that were never queued.
+     */
+    const writeReminderSystemCacheRows = (rows) => {
+        if (!rows || rows.length === 0) return;
+        const sheet = getSheetSafe('Reminder_System');
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    };
+
     return {
         readHierarchyMap,
         readContactMap,
@@ -420,6 +439,7 @@ const SheetService = (() => {
         writeMessageQueue,
         readReminderSystemCache,
         writeReminderSystemCache,
+        writeReminderSystemCacheRows,
         safeBreakApart,
         safeMerge
     };
