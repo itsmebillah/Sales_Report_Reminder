@@ -13,6 +13,8 @@
  *
  * What it does:
  *   - doGet() serves the colorful KPI dashboard as a standalone web app.
+ *     Access requires a Google account: anonymous visitors get a
+ *     sign-in page instead of the dashboard (see requireGoogleAccount_).
  *   - onOpen() adds a "Sales Dashboard" menu so the dashboard can be
  *     opened inside the sheet (modal dialog, no deploy needed).
  *   - getDashboardData() reads the LIVE numbers from the Dashboard tab at
@@ -22,12 +24,37 @@
  */
 
 // Serve the dashboard as a web app: Deploy > New deployment > Web app.
-// "Execute as" Me, "Who has access" Anyone (or Anyone with Google account).
+// "Execute as" Me, "Who has access" Anyone with Google account (NOT Anyone).
+// doGet() also enforces this in code (see requireGoogleAccount_ below), so
+// a deployment left on "Anyone" fails closed instead of leaking the numbers.
 function doGet() {
+  if (!requireGoogleAccount_()) return accessDeniedPage_();
   return HtmlService.createTemplateFromFile('dashboard')
     .evaluate()
     .setTitle('Sales Dashboard')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Access control: the dashboard shows live sales numbers, so it must NOT
+// be open to anonymous visitors. Session.getActiveUser().getEmail()
+// returns an empty string for anonymous visitors, so they get the sign-in
+// page (doGet) or an error (getDashboardData) instead of the numbers.
+// The in-sheet dialog (openDashboard) is unaffected: the sheet owner is
+// always signed in when opening it from the sheet.
+function requireGoogleAccount_() {
+  try {
+    return Session.getActiveUser().getEmail() || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function accessDeniedPage_() {
+  return HtmlService.createHtmlOutput(
+    '<h1>Sign in required</h1>' +
+    '<p>This dashboard is only available to signed-in Google users. ' +
+    'Please sign in with your Google account and open the link again.</p>'
+  ).setTitle('Sign in required');
 }
 
 // In-sheet menu so buyers can open the dashboard without deploying.
@@ -52,6 +79,11 @@ function openDashboard() {
  * Nothing here writes to the sheet.
  */
 function getDashboardData() {
+  // Defence in depth: google.script.run calls bypass doGet(), so the data
+  // reader enforces the same sign-in rule itself.
+  if (!requireGoogleAccount_()) {
+    throw new Error('Sign in with a Google account to view this dashboard.');
+  }
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Dashboard');
   if (!sh) throw new Error('Dashboard tab not found.');
   var vals = sh.getRange(1, 1, sh.getLastRow(), 6).getValues();

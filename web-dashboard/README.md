@@ -33,6 +33,9 @@ low-stock strip), phone-friendly.
 - NOT yet pasted into the Apps Script editor and NOT deployed — that needs
   a browser step (see `DEPLOY.md`). A bound script cannot be created by any
   API/CLI; the Main sheet currently has no bound script project.
+- Access: the web app now requires a Google account — `Code.gs` blocks
+  anonymous visitors in `doGet()` and `getDashboardData()`, and `DEPLOY.md`
+  step 6 says to deploy with "Anyone with Google account", not "Anyone".
 - The Dashboard TAB itself was also reformatted in the sheet (teal title
   bar, tinted KPI rows, section headers, native weekly-trend chart,
   SPARKLINE target bar, color scale on units, red low-stock rows) — see
