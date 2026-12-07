@@ -1,5 +1,25 @@
+// Access control: this web app exposes live sales data and TSO phone
+// numbers, so it must NOT be open to anonymous visitors. Deploy it with
+// "Who has access" set to "Anyone with Google account" (not "Anyone").
+// This check enforces the same rule in code: Session.getActiveUser()
+// returns an empty email for anonymous visitors, so they get a JSON
+// error instead of the report data.
+function requireGoogleAccount_() {
+    try {
+        return Session.getActiveUser().getEmail() || '';
+    } catch (e) {
+        return '';
+    }
+}
+
 // Pure Test Diagnostic Suite without API or Log side-effects
 function doGet(e) {
+    if (!requireGoogleAccount_()) {
+        return ContentService.createTextOutput(JSON.stringify({
+            success: false,
+            error: 'Sign in with a Google account to view this report.'
+        })).setMimeType(ContentService.MimeType.JSON);
+    }
     try {
         const configDays = 3;
         const tz = 'Asia/Dhaka';

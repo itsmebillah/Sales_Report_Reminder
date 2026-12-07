@@ -27,7 +27,10 @@ complete and ready to paste — the remaining work is clicks in the editor.
    dashboard should appear in a dialog with the live numbers.
 6. Deploy the standalone web app (optional but recommended for the Agensi
    listing link): Deploy > New deployment > type **Web app** >
-   "Execute as" **Me** > "Who has access" **Anyone** > Deploy. Copy the
+   "Execute as" **Me** > "Who has access" **Anyone with Google account**
+   (NOT **Anyone** — the dashboard shows live sales numbers, and the code
+   in `Code.gs` also blocks anonymous visitors, so a deployment left on
+   "Anyone" fails closed instead of leaking the numbers) > Deploy. Copy the
    `https://script.google.com/macros/s/.../exec` URL.
 7. Put the web app URL in the Agensi listing (description or a screenshot
    caption) so buyers can open the live dashboard.
@@ -43,6 +46,11 @@ complete and ready to paste — the remaining work is clicks in the editor.
 
 ## Safety notes
 
+- The web app requires a Google account: deploy with "Who has access"
+  **Anyone with Google account**, and `Code.gs` enforces the same rule in
+  code (`doGet()` shows a sign-in page and `getDashboardData()` throws for
+  anonymous visitors). The main `Code.js` diagnostic endpoint enforces it
+  the same way, returning a JSON error instead of sales data.
 - `getDashboardData()` only READS the Dashboard tab (by row label). It never
   writes anything, never touches other tabs, and contains no hardcoded
   numbers — replace the demo data with real sales and the dashboard updates.
